@@ -29,15 +29,22 @@ if mode == "test":
         expected_name = "expected_test_result"
     lines = getattr(mod, test_lines_name).strip().split("\n")
     expected = getattr(mod, expected_name)
+    extra_data_name = "_extra_data_test"
 elif mode == "real":
     lines = [x.strip() for x in open("input", "rt")]
     expected = None
+    extra_data_name = "_extra_data_real"
 elif mode == "unit":
     pytest.main([filepath] + sys.argv[3:])
     exit(0)
 else:
     print("Bad mode")
     exit(1)
+
+# manage extra data
+if hasattr(mod, "extra_data"):
+    assert mod.extra_data is None
+    mod.extra_data = getattr(mod, extra_data_name)
 
 result = mod.run(lines)
 if expected is None:

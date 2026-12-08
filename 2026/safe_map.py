@@ -79,17 +79,20 @@ class SafeMap:
         return (x2, y2)
 
     def __str__(self):
+        return self._build_str(separator="", formatter="")
+
+    def _build_str(self, separator, formatter):
         lines = []
         width = len(self.xmap[0])
         lines.append("-" * width)
         for row in self.xmap:
-            lines.append("".join(item for item in row))
+            lines.append(separator.join(format(item, formatter) for item in row))
         lines.append("-" * width)
         return "\n".join(lines)
 
-    def show(self):
+    def show(self, separator="", formatter=""):
         """Show the map."""
-        print(self)
+        print(self._build_str(separator, formatter))
 
     def find(self, to_find):
         """Return the first ocurrence of item."""
@@ -142,3 +145,32 @@ class SafeMap:
 
         # spread like dropping paint from that coord
         self._spread(coord, fill)
+
+    def rotate_clockwise(self):
+        """Rotate grid clockwise.
+
+        abc      gda           ab      eca
+        def  ->  heb           cd  ->  fdb
+        ghi      cfi           ef
+        """
+        new_width = self.max_y
+        new_height = self.max_x
+        new_xmap = [[None] * new_width for _ in range(new_height)]
+
+        for layer in range(self.max_x):
+            for idx in range(self.max_y):
+                new_xmap[layer][self.max_y - idx - 1] = self.xmap[idx][layer]
+
+        # mutate self
+        self.max_x = new_width
+        self.max_y = new_height
+        self.xmap = new_xmap
+
+    def flip_vertically(self):
+        """Flip grid vertically.
+
+        abc      abc
+        def  ->  def
+        ghi      ghi
+        """
+        self.xmap = self.xmap[::-1]

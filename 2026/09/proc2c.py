@@ -112,7 +112,7 @@ connection_sides = {
 
 def _fill_obvius(sm):
     """Fill the obvius pieces from current state."""
-    filled = []
+    filled = set()
     while True:
         # print("==== obvius", len(filled))
         prev_filled = len(filled)
@@ -124,7 +124,7 @@ def _fill_obvius(sm):
             possibles = _get_possibles(sm, coord)
             if len(possibles) == 1:
                 # only one! fill it!
-                filled.append(coord)
+                filled.add(coord)
                 sm[coord] = possibles[0]
             elif len(possibles) == 0:
                 # broken, revert changes and return None
@@ -146,14 +146,13 @@ def _get_loop(sm, starting_coord):
 
     coming_from = starting_coord
     coord = starting_coord + direction_delta
-    count = 1  # already starting in the next one
+    elements = {coming_from, coord}
     while coord != starting_coord:
-        count += 1
         trace = sm[coord]
         # print("======== loop trace", coming_from, coord, trace)
         if trace == sm.EMPTY:
             # interrupted!
-            return
+            return False, elements
 
         side1, side2 = connection_sides[trace]
         coord1 = coord + side1
@@ -164,11 +163,11 @@ def _get_loop(sm, starting_coord):
             assert coord2 == coming_from
             next_coord = coord1
 
+        elements.add(next_coord)
         coming_from = coord
         coord = next_coord
 
-    # print("===== count", count)
-    return count
+    return True, elements
 
 
 def run(lines):
@@ -184,41 +183,57 @@ def run(lines):
     #      - on each combination, go forward
     #      - if no remaining combinations, go back
     traces_quantity = len([coord for coord, value in sm.walk() if value != obstruction])
-    print("Aiming to traces_quantity", traces_quantity)
+    print("======= Aiming to traces_quantity", traces_quantity)
+    all_empties = [coord for coord, value in sm.walk() if value == sm.EMPTY]
+    print("======= Total empties:", len(all_empties))
     print("Full!", sm)
+    status = ["?"] * len(all_empties)
+    sample_print = 10
 
-    def _fill():
-        coord = next(c for c, v in sm.walk() if v == sm.EMPTY)
-        print("===== first empty", coord)
+    def _fill(idx):
+        nonlocal sample_print
+
+        coord = all_empties[idx]
         # print(sm)
 
         possibles = _get_possibles(sm, coord)
-        # print("========== possibles", coord, possibles)
+        status[idx] = len(possibles)
+        # print("===== _fill", "--" * idx, idx, coord, len(possibles), possibles)
         for possible in possibles:
-            # print("============ trying poss", possible)
+            status[idx] -= 1
+            sample_print -= 1
+            if sample_print == 0:
+                print()
+                print("".join(map(str, status)))
+                sample_print = 10
+
             # print(sm)
             sm[coord] = possible
             filled = _fill_obvius(sm)
+            # print("============ trying poss", idx, possible, len(filled))
             if filled is None:
                 # ended up in an invalid scenario, this possible is not a real possibility
                 sm[coord] = sm.EMPTY
                 continue
 
             # check if we have premature loops
-            for _new_coord in itertools.chain([coord], filled):
-                loop_size = _get_loop(sm, _new_coord)
-                # print("======== check loop", _new_coord, loop_size)
-                if loop_size is not None:
+            bad_loop_situation = False
+            _new_coords = filled | {coord}
+            while _new_coords:
+                _new_coord = _new_coords.pop()
+                loop_found, loop_elements = _get_loop(sm, _new_coord)
+                # print("======== check loop", _new_coord, loop_found, loop_elements)
+                if loop_found:
                     # we do have a loop!
-                    if loop_size == traces_quantity:
+                    if len(loop_elements) == traces_quantity:
                         # the loop covers all the traces! we're done!
                         return True
-                    else:
-                        # partial loop, this is bad
-                        bad_loop_situation = True
-                        break
-            else:
-                bad_loop_situation = False
+
+                    # the loop is a small one
+                    bad_loop_situation = True
+                    break
+
+                _new_coords -= loop_elements
 
             if bad_loop_situation:
                 # this scenario is also not good, this possible is not a real possibility
@@ -228,7 +243,7 @@ def run(lines):
                 continue
 
             # this possible is good, go for the next one
-            done = _fill()
+            done = _fill(idx + 1)
 
             if done:
                 return True
@@ -238,9 +253,11 @@ def run(lines):
             for _new_coord in filled:
                 sm[_new_coord] = sm.EMPTY
 
+        status[idx] = "?"
+
     # as we start from one stripe end, we don't care where we come from (as direction is
     # determined by the stripe itself
-    done = _fill()
+    done = _fill(0)
     assert done
     print("======== Done!\n", sm)
 

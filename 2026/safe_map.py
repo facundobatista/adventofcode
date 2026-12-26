@@ -1,3 +1,49 @@
+class Coord:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __add__(self, other):
+        if isinstance(other, Coord):
+            x, y = other.x, other.y
+        else:
+            x, y = other
+        return Coord(self.x + x, self.y + y)
+
+    def __str__(self):
+        return f"C({self.x},{self.y})"
+    __repr__ = __str__
+
+    def __hash__(self):
+        return hash((self.x, self.y))
+
+    def __eq__(self, other):
+        if isinstance(other, Coord):
+            x, y = other.x, other.y
+        else:
+            x, y = other
+        return x == self.x and y == self.y
+
+    @property
+    def up(self):
+        return Coord(self.x, self.y - 1)
+
+    @property
+    def down(self):
+        return Coord(self.x, self.y + 1)
+
+    @property
+    def left(self):
+        return Coord(self.x - 1, self.y)
+
+    @property
+    def right(self):
+        return Coord(self.x + 1, self.y)
+
+    def __iter__(self):
+        return iter((self.x, self.y))
+
+
 class SafeMap:
     """A map with lot of helpers that safely return out-of-map data."""
 
@@ -62,12 +108,15 @@ class SafeMap:
         else:
             raise ValueError("out of map")
 
+    def __hash__(self):
+        return hash(tuple(tuple(line) for line in self.xmap))
+
     def walk(self):
         """Walk through all the map."""
         for y in range(self.max_y):
             for x in range(self.max_x):
                 val = self.xmap[y][x]
-                yield x, y, val
+                yield Coord(x, y), val
 
     def switch(self, coord, delta):
         """Switch the element from the coordinate with the coordinate + delta."""
@@ -76,7 +125,7 @@ class SafeMap:
         x2 = x1 + dx
         y2 = y1 + dy
         self.xmap[y1][x1], self.xmap[y2][x2] = self.xmap[y2][x2], self.xmap[y1][x1]
-        return (x2, y2)
+        return Coord(x2, y2)
 
     def __str__(self):
         return self._build_str(separator="", formatter="")
@@ -99,7 +148,7 @@ class SafeMap:
         for y, row in enumerate(self.xmap):
             for x, item in enumerate(row):
                 if item == to_find:
-                    return x, y
+                    return Coord(x, y)
         raise ValueError("Couldn't find " + repr(to_find))
 
     def _cross_simple_loop_wall(self):

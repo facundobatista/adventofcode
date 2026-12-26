@@ -1,7 +1,6 @@
 import itertools
 import re
-
-import arcade
+from collections import Counter
 
 test_lines = """
 A is at 10606,13707
@@ -68,7 +67,7 @@ def run(lines):
     world = _parse_lines(lines)
     print("===== world", world)
 
-    # load extra identities for triple-id relationships
+    # load extra relationships
     only_between = [(node_id, act, rest) for node_id, act, rest in world if act == "between"]
     for relat1, relat2 in itertools.combinations(only_between, 2):
         node1, _, (id11, id12) = relat1
@@ -168,43 +167,76 @@ def run(lines):
                 del world[idx]
                 break
         else:
-            print("======= world rest", len(world))
+            print("======= world rest", world)
+            cnt = Counter()
+            for node_id, action, rest in world:
+                if action == "identity":
+                    other = rest
+                    if node_id in mapped:
+                        cnt["identity_node"] += 1
+                    if other in mapped:
+                        cnt["identity_other"] += 1
+                elif action == "between":
+                    id1, id2 = rest
+                    print("======= between", node_id, id1, id2)
+                    if node_id in mapped:
+                        cnt["between_node"] += 1
+                    if id1 in mapped:
+                        cnt["between_id1"] += 1
+                    if id2 in mapped:
+                        cnt["between_id2"] += 1
+                elif action == "delta":
+                    relative = rest[-1]
+                    if node_id in mapped:
+                        cnt["delta_node"] += 1
+                    if relative in mapped:
+                        cnt["delta_relative"] += 1
+                else:
+                    raise ValueError(f"bad world remaining: {(node_id, action, rest)}")
+            print("=== world summary", cnt)
+            breakpoint()
+
             break
 
-#    x, y = mapped[extra_data]
-#    print("========= final", x, y)
-#    result = f"{int(x)},{int(y)}"
-#    return result
 
-    # remove unnecessary bias
-    translated = {}
-    min_x = min_y = 9999999999999999999
-    for x, y in mapped.values():
-        min_x = min(min_x, x)
-        min_y = min(min_y, y)
-    for k, (x, y) in mapped.items():
-        x -= min_x
-        y -= min_y
-        translated[k] = (x, y)
+    x, y = mapped[extra_data]
+    print("========= final", x, y)
+    result = f"{int(x)},{int(y)}"
+    return result
 
-    # normalize to canvas size
-    canvas_size = 1000
-    normalized = {}
-    max_xy = 0
-    for x, y in translated.values():
-        max_xy = max(max_xy, x, y)
-    for k, (x, y) in translated.items():
-        x = x / max_xy * canvas_size
-        y = y / max_xy * canvas_size
-        normalized[k] = (x, y)
-    breakpoint()
+    # Drawing points is not a solution :(
+    #
+    # import arcade
+    #
+    # # remove unnecessary bias
+    # translated = {}
+    # min_x = min_y = 9999999999999999999
+    # for x, y in mapped.values():
+    #     min_x = min(min_x, x)
+    #     min_y = min(min_y, y)
+    # for k, (x, y) in mapped.items():
+    #     x -= min_x
+    #     y -= min_y
+    #     translated[k] = (x, y)
 
-    print("===== norm", normalized)
-    arcade.open_window(canvas_size, canvas_size, "Advent of code")
-    arcade.set_background_color(arcade.color.WHITE)
-    arcade.start_render()
+    # # normalize to canvas size
+    # canvas_size = 1000
+    # normalized = {}
+    # max_xy = 0
+    # for x, y in translated.values():
+    #     max_xy = max(max_xy, x, y)
+    # for k, (x, y) in translated.items():
+    #     x = x / max_xy * canvas_size
+    #     y = y / max_xy * canvas_size
+    #     normalized[k] = (x, y)
+    # breakpoint()
 
-    for x, y in normalized.values():
-        arcade.draw_circle_filled(x, canvas_size - y, 2, arcade.color.BLUE)
-    arcade.finish_render()
-    arcade.run()
+    # print("===== norm", normalized)
+    # arcade.open_window(canvas_size, canvas_size, "Advent of code")
+    # arcade.set_background_color(arcade.color.WHITE)
+    # arcade.start_render()
+
+    # for x, y in normalized.values():
+    #     arcade.draw_circle_filled(x, canvas_size - y, 2, arcade.color.BLUE)
+    # arcade.finish_render()
+    # arcade.run()
